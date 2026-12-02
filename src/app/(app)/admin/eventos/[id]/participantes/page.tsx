@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { asc, eq, ne } from 'drizzle-orm'
 import { db } from '@/db'
 import { events, eventMembers, mentors } from '@/schema'
@@ -21,11 +22,13 @@ export default async function ParticipantesPage({ params }: { params: { id: stri
     db.select({ mentorId: eventMembers.mentorId, role: eventMembers.role, name: mentors.name, username: mentors.email, active: mentors.active })
       .from(eventMembers).innerJoin(mentors, eq(mentors.id, eventMembers.mentorId))
       .where(eq(eventMembers.eventId, eventId)).orderBy(asc(mentors.name)),
-    db.select({ id: mentors.id, name: mentors.name }).from(mentors).where(eq(mentors.active, true)).orderBy(asc(mentors.name)),
+    db.select({ id: mentors.id, name: mentors.name, active: mentors.active }).from(mentors).orderBy(asc(mentors.name)),
     db.select({ id: events.id, name: events.name }).from(events).where(ne(events.id, eventId)).orderBy(asc(events.name)),
   ])
   const memberIds = new Set(members.map(m => m.mentorId))
-  const available = allMentors.filter(m => !memberIds.has(m.id))
+  const available = allMentors.filter(m => m.active && !memberIds.has(m.id))
+  // Inativos não podem usar a plataforma, então não entram na lista; o aviso evita a impressão de que sumiram.
+  const inactiveCount = allMentors.filter(m => !m.active && !memberIds.has(m.id)).length
 
   return (
     <div className="space-y-6">
@@ -50,6 +53,12 @@ export default async function ParticipantesPage({ params }: { params: { id: stri
               </select>
             </div>
           </AdminForm>
+          {inactiveCount > 0 && (
+            <p className="text-xs text-slate-500 mt-3">
+              {inactiveCount === 1 ? '1 pessoa inativa não aparece' : `${inactiveCount} pessoas inativas não aparecem`} na lista.{' '}
+              <Link href="/admin/mentores" className="font-bold text-orange hover:text-orange-dark">Ative em Mentores</Link>
+            </p>
+          )}
         </div>
 
         <div className="card">
