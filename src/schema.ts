@@ -141,6 +141,29 @@ export const teamMatchings = pgTable('team_matchings', {
   teamIdx: uniqueIndex('team_matchings_team_idx').on(t.teamId),
 }))
 
+/** Uma linha por chamada à IA (Groq): base dos limites contra abuso e do painel "Uso de IA". */
+export const aiUsage = pgTable('ai_usage', {
+  id:                serial('id').primaryKey(),
+  createdAt:         timestamp('created_at').defaultNow().notNull(),
+  eventId:           integer('event_id').references(() => events.id, { onDelete: 'set null' }),
+  teamId:            uuid('team_id').references(() => teams.id, { onDelete: 'set null' }),
+  mentorId:          uuid('mentor_id').references(() => mentors.id, { onDelete: 'set null' }),
+  kind:              text('kind').notNull(), // 'summary' | 'summary_manual' | 'extraction' | 'transcription' | 'matching' | 'final'
+  model:             text('model').notNull(),
+  ok:                boolean('ok').notNull(),
+  status:            integer('status'),
+  fallback:          boolean('fallback').notNull().default(false),
+  tokens:            integer('tokens'),
+  remainingRequests: integer('remaining_requests'),
+  limitRequests:     integer('limit_requests'),
+  remainingTokens:   integer('remaining_tokens'),
+  limitTokens:       integer('limit_tokens'),
+}, (t) => ({
+  createdIdx:    index('ai_usage_created_idx').on(t.createdAt),
+  teamKindIdx:   index('ai_usage_team_kind_idx').on(t.teamId, t.kind, t.createdAt),
+  mentorKindIdx: index('ai_usage_mentor_kind_idx').on(t.mentorId, t.kind, t.createdAt),
+}))
+
 // ── NextAuth tables ──────────────────────────────────────────
 
 export const users = pgTable('users', {

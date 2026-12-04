@@ -64,7 +64,7 @@ export async function suggestMatching(teamId: string): Promise<Result> {
     let raw: string
     try {
       // O modelo raciocina antes de responder e isso conta no limite: folga para o JSON não sair cortado.
-      raw = await chat({ messages, json: true, maxTokens: 2000 })
+      raw = await chat({ messages, json: true, maxTokens: 2000, ctx: { kind: 'matching', eventId, teamId, mentorId: ctx.mentorId } })
     } catch (err) {
       return { ok: false, error: matchingErrorMessage(err) }
     }

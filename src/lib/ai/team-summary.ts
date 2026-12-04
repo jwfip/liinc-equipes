@@ -8,6 +8,7 @@ import { projectContext } from '@/lib/project'
 import { chat, groqConfigured, GroqError, SUMMARY_MODEL } from '@/lib/groq'
 import { buildMentoringSummaryMessages, buildSpecialistSummaryMessages, cleanSummary } from './summary-prompt'
 import { buildFinalSummaryMessages, cleanFinalSummary } from './final-summary'
+import { retryDelayMs, RETRY_MAX_MS } from './usage-rules'
 
 const teamProjectContext = async (eventId: number, teamId: string) =>
   projectContext(await getEventProjects(eventId), teamId)
@@ -18,7 +19,9 @@ export type SummaryKind = 'mentoring' | 'specialist'
  * Gera (ou apaga, se não houver registros) o resumo atual da equipe. Sem checagem de acesso:
  * quem chama já autorizou. Devolve null em sucesso ou a mensagem de erro em português.
  */
-export async function generateTeamSummary(teamId: string, kind: SummaryKind): Promise<string | null> {
+export async function generateTeamSummary(
+  teamId: string, kind: SummaryKind, opts: { manual?: boolean; mentorId?: string | null } = {},
+): Promise<string | null> {
   if (!groqConfigured()) return 'IA não configurada.'
   const team = await db.query.teams.findFirst({ where: eq(teams.id, teamId) })
   if (!team) return 'Equipe não encontrada.'
@@ -40,7 +43,15 @@ export async function generateTeamSummary(teamId: string, kind: SummaryKind): Pr
     const messages = kind === 'mentoring'
       ? buildMentoringSummaryMessages(team.name, await getEventSteps(team.eventId), records, await teamProjectContext(team.eventId, teamId))
       : buildSpecialistSummaryMessages(team.name, records)
-    content = cleanSummary(await chat({ messages, maxTokens: 500 }))
+    const ctx = { kind: opts.manual ? 'summary_manual' as const : 'summary' as const, eventId: team.eventId, teamId, mentorId: opts.mentorId ?? null }
+    try {
+      content = cleanSummary(await chat({ messages, maxTokens: 500, ctx }))
+    } catch (err) {
+      // Automático: principal e reserva bateram o limite → espera o Groq indicar (até 20 s) e tenta mais uma vez.
+      if (opts.manual || !(err instanceof GroqError) || err.status !== 429) throw err
+      await new Promise(r => setTimeout(r, retryDelayMs(err.retryAfter, RETRY_MAX_MS)))
+      content = cleanSummary(await chat({ messages, maxTokens: 500, ctx, model: SUMMARY_MODEL() }))
+    }
   } catch (err) {
     return err instanceof GroqError ? err.message : 'A IA não respondeu agora. Tente de novo.'
   }
@@ -83,7 +94,7 @@ export async function generateFinalSummary(teamId: string, opts: { overwriteEdit
       records.filter(r => r.kind === 'mentoring'), records.filter(r => r.kind === 'specialist'),
       await teamProjectContext(team.eventId, teamId),
     )
-    content = cleanFinalSummary(await chat({ messages, maxTokens: 700 }))
+    content = cleanFinalSummary(await chat({ messages, maxTokens: 700, ctx: { kind: 'final', eventId: team.eventId, teamId } }))
   } catch (err) {
     return err instanceof GroqError ? err.message : 'A IA não respondeu agora. Tente de novo.'
   }
