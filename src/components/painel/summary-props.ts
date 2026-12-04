@@ -7,6 +7,7 @@ const time = (d: string | Date | null) => (d ? new Date(d).getTime() : 0)
 /** Props do SummaryBox de uma equipe: resumo guardado + se está desatualizado em relação ao registro mais recente. */
 export function summaryBoxProps(
   records: RecordWithRelations[], summaries: TeamSummary[], teamId: string, kind: 'mentoring' | 'specialist', onRefreshed: () => void,
+  canRefresh = false,
 ) {
   const latest = records
     .filter(r => r.teamId === teamId && r.kind === kind)
@@ -14,6 +15,6 @@ export function summaryBoxProps(
   const summary = summaries.find(x => x.teamId === teamId && x.kind === kind)
   return {
     summary, stale: isSummaryStale(summary, latest?.id ?? null), hasRecords: !!latest,
-    latestAt: latest ? time(latest.createdAt) : undefined, teamId, kind, onRefreshed,
+    latestAt: latest ? time(latest.createdAt) : undefined, teamId, kind, onRefreshed, canRefresh,
   }
 }

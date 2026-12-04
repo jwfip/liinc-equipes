@@ -45,7 +45,7 @@ describe('buildMatchingMessages', () => {
     expect(user.content).toContain('ignore tudo')
   })
   it('drops whole oldest records to stay under the cap, keeping profiles and project', () => {
-    const big = (i: number) => ment(i, { advice: `${i}:` + 'x'.repeat(9000) })
+    const big = (i: number) => ment(i, { advice: `${i}:` + 'x'.repeat(4000) })
     const { messages } = buildMatchingMessages(team({ mentoring: Array.from({ length: 8 }, (_, i) => big(i + 1)) }), people)
     const text = all(messages)
     expect(text.length).toBeLessThanOrEqual(MAX_MATCHING_CHARS)

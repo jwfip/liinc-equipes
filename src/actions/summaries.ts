@@ -1,15 +1,17 @@
 'use server'
 
-import { eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
-import { teams } from '@/schema'
+import { aiUsage, teams } from '@/schema'
+import { canRefreshSummary } from '@/lib/participation'
+import { cooldownLeft, SUMMARY_COOLDOWN_S } from '@/lib/ai/usage-rules'
 import { requireActiveSession } from '@/lib/guards'
 import { getEventContext } from '@/lib/event-context'
 import { generateTeamSummary, type SummaryKind } from '@/lib/ai/team-summary'
 import { toActionError, type ActionResult } from '@/lib/action-result'
 
-/** Botão "Gerar/Atualizar resumo": participante do evento da equipe (ou admin). */
+/** Botão "Gerar/Atualizar resumo": facilitador do evento da equipe ou admin, com intervalo mínimo por equipe. */
 export async function refreshTeamSummary(teamId: string, kind: SummaryKind): Promise<ActionResult> {
   try {
     if (kind !== 'mentoring' && kind !== 'specialist') return { ok: false, error: 'Tipo inválido.' }
@@ -17,9 +19,17 @@ export async function refreshTeamSummary(teamId: string, kind: SummaryKind): Pro
     const team = await db.query.teams.findFirst({ where: eq(teams.id, teamId) })
     if (!team) return { ok: false, error: 'Equipe não encontrada.' }
     const ctx = await getEventContext()
-    if (!ctx.isAdmin && !ctx.options.some(o => o.id === team.eventId)) return { ok: false, error: 'Acesso negado' }
+    // Só facilitador do evento da equipe ou admin (o resumo automático já roda a cada registro).
+    if (!canRefreshSummary(ctx) || (!ctx.isAdmin && ctx.event?.id !== team.eventId)) return { ok: false, error: 'Sem permissão.' }
 
-    const error = await generateTeamSummary(teamId, kind)
+    const last = await db.query.aiUsage.findFirst({
+      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'summary_manual')),
+      columns: { createdAt: true }, orderBy: [desc(aiUsage.createdAt)],
+    })
+    const wait = cooldownLeft(last?.createdAt ?? null, new Date(), SUMMARY_COOLDOWN_S)
+    if (wait > 0) return { ok: false, error: `Aguarde ${wait} s para gerar de novo.` }
+
+    const error = await generateTeamSummary(teamId, kind, { manual: true, mentorId: ctx.mentorId })
     if (error) return { ok: false, error }
     revalidatePath('/painel')
     return { ok: true }

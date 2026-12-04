@@ -3,7 +3,8 @@ import type { EventPerson } from '@/lib/follow-up'
 import type { ProjectContext } from '@/lib/project'
 import { projectLines } from './summary-prompt'
 
-export const MAX_MATCHING_CHARS = 60_000
+/** Teto do pedido inteiro. Padrão 24.000 (~6 mil tokens) cabe no limite de 8.000 tokens/min do plano gratuito do Groq. */
+export const MAX_MATCHING_CHARS = Number(process.env.AI_MATCHING_MAX_CHARS) || 24_000
 const MAX_MENTORING = 8
 const MAX_SPECIALIST = 5
 const MAX_MENTORS = 3

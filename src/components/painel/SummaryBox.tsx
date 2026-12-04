@@ -15,6 +15,8 @@ interface Props {
   compact?:     boolean          // card: texto curto, sem botão
   latestAt?:    number           // data (ms) do registro mais recente: recém-criado → resumo ainda sendo gerado
   onRefreshed?: () => void
+  /** Gerar de novo à mão: só facilitador e admin (o automático roda a cada registro). */
+  canRefresh?: boolean
 }
 
 function fmt(d: string | Date | null) {
@@ -24,7 +26,7 @@ function fmt(d: string | Date | null) {
 /** Resumo gerado por IA da equipe (evolução ou atendimentos). */
 const GENERATING_WINDOW_MS = 90_000
 
-export default function SummaryBox({ summary, stale, hasRecords, teamId, kind, compact = false, latestAt, onRefreshed }: Props) {
+export default function SummaryBox({ summary, stale, hasRecords, teamId, kind, compact = false, latestAt, onRefreshed, canRefresh = false }: Props) {
   const [expanded, setExpanded] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +46,7 @@ export default function SummaryBox({ summary, stale, hasRecords, teamId, kind, c
     <div className={`rounded-lg border border-orange/20 bg-orange-pale/60 ${compact ? 'p-2.5' : 'p-3.5'}`}>
       <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-orange-dark mb-1">
         <Sparkles aria-hidden="true" size={12} /> {title}
-        {!compact && (
+        {!compact && canRefresh && (stale || !summary) && (
           <button type="button" onClick={refresh} disabled={isPending}
             className="ml-auto inline-flex items-center gap-1 normal-case tracking-normal text-[11px] font-bold text-orange-dark hover:underline disabled:opacity-50">
             <RefreshCw aria-hidden="true" size={12} className={isPending ? 'animate-spin' : ''} />

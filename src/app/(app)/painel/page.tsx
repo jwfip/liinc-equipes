@@ -4,7 +4,7 @@ import NoEventNotice from '@/components/layout/NoEventNotice'
 import { getEventContext } from '@/lib/event-context'
 import { getActiveBlock, getActiveTeams, getEventBlocks, getEventProjects, getEventRecords, getEventStepChanges, getEventSteps, getEventSummaries } from '@/lib/event-data'
 import type { RecordWithRelations } from '@/lib/constants'
-import { canCorrectProject, canSeePrivateNotes } from '@/lib/participation'
+import { canCorrectProject, canRefreshSummary, canSeePrivateNotes } from '@/lib/participation'
 import { redactPrivateNotes } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
@@ -29,6 +29,7 @@ export default async function PainelPage() {
       initialProjects={projects}
       blocks={blocks}
       canCorrectProject={canCorrectProject(ctx)}
+      canRefreshSummary={canRefreshSummary(ctx)}
       teams={teams}
       steps={steps}
       activeBlock={activeBlock ? { label: activeBlock.label } : null}

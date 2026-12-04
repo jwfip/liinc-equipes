@@ -30,6 +30,7 @@ interface Props {
   initialProjects:    ProjectRow[]
   blocks:             { id: number; label: string; date: string; active: boolean }[]
   canCorrectProject:  boolean
+  canRefreshSummary:  boolean
 }
 
 const SECTION_META: Record<string, { title: string; dot: string }> = {
@@ -43,7 +44,7 @@ const time = (d: string | Date | null) => (d ? new Date(d).getTime() : 0)
 
 export default function PainelClient({
   initialRecords, initialStepChanges, initialSummaries, teams, steps, currentUser, viewerRole, isAdmin,
-  initialProjects, blocks: initialBlocks, canCorrectProject,
+  initialProjects, blocks: initialBlocks, canCorrectProject, canRefreshSummary,
 }: Props) {
   const [records, setRecords]           = useState(initialRecords)
   const [stepChanges, setStepChanges]   = useState(initialStepChanges)
@@ -77,7 +78,7 @@ export default function PainelClient({
   const recordBlock = new Map(mentoring.filter(r => r.blockId !== null).map(r => [r.id, r.blockId as number]))
   const recentBlocks = recentBlockIds(blocks, todayISO(), 2, heldBlockIds(blocks, mentoring))
   const changesFor = (teamId: string) => stepChanges.filter(c => c.teamId === teamId)
-  const summaryProps = (teamId: string, kind: 'mentoring' | 'specialist') => summaryBoxProps(records, summaries, teamId, kind, reload)
+  const summaryProps = (teamId: string, kind: 'mentoring' | 'specialist') => summaryBoxProps(records, summaries, teamId, kind, reload, canRefreshSummary)
 
   const filtered = teams.filter(t => {
     const matchSearch = t.name.toLowerCase().includes(search.toLowerCase()) || String(t.number).includes(search)

@@ -1,8 +1,9 @@
 'use server'
 
-import { eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { mentors, teamMatchings, teams } from '@/schema'
+import { aiUsage, mentors, teamMatchings, teams } from '@/schema'
+import { cooldownLeft, MATCHING_COOLDOWN_S } from '@/lib/ai/usage-rules'
 import { toActionError } from '@/lib/action-result'
 import { getEventContext } from '@/lib/event-context'
 import { requireActiveSession } from '@/lib/guards'
@@ -31,6 +32,13 @@ export async function suggestMatching(teamId: string): Promise<Result> {
     const team = await db.query.teams.findFirst({ where: eq(teams.id, teamId) })
     assertTeamInEvent(team, eventId)
     if (!groqConfigured()) return { ok: false, error: 'IA não configurada.' }
+
+    const last = await db.query.aiUsage.findFirst({
+      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'matching')),
+      columns: { createdAt: true }, orderBy: [desc(aiUsage.createdAt)],
+    })
+    const wait = cooldownLeft(last?.createdAt ?? null, new Date(), MATCHING_COOLDOWN_S)
+    if (wait > 0) return { ok: false, error: `Aguarde ${wait} s para gerar de novo.` }
 
     const [people, records, projects, eventTeams, steps, stepChanges, blocks] = await Promise.all([
       getEventPeople(eventId), getEventRecords(eventId), getEventProjects(eventId), getActiveTeams(eventId),

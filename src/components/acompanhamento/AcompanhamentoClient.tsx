@@ -210,8 +210,8 @@ export default function AcompanhamentoClient({
           stepChanges={stepChanges.filter(c => c.teamId === historyTeam.id).sort((a, b) => time(b.createdAt) - time(a.createdAt))}
           steps={steps}
           initialTab="mentoring"
-          mentoringSummary={summaryBoxProps(records, summaries, historyTeam.id, 'mentoring', reload)}
-          specialistSummary={summaryBoxProps(records, summaries, historyTeam.id, 'specialist', reload)}
+          mentoringSummary={summaryBoxProps(records, summaries, historyTeam.id, 'mentoring', reload, true)}
+          specialistSummary={summaryBoxProps(records, summaries, historyTeam.id, 'specialist', reload, true)}
           currentUser={currentUser}
           projects={projects.filter(p => p.teamId === historyTeam.id)}
           canCorrectProject={canCorrectProject}
