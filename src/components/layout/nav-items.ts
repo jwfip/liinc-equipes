@@ -1,4 +1,4 @@
-import { LayoutDashboard, NotebookPen, MessagesSquare, Settings, CalendarDays, Users, FileText, Radar, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, NotebookPen, MessagesSquare, Settings, CalendarDays, Users, FileText, Radar, Gauge, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { href: string; label: string; short: string; Icon: LucideIcon }
 
@@ -22,6 +22,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/eventos',   label: 'Eventos',         short: 'Eventos',   Icon: CalendarDays },
   { href: '/admin/mentores',  label: 'Mentores',        short: 'Mentores',  Icon: Users },
   { href: '/admin/relatorio', label: 'Relatório final', short: 'Relatório', Icon: FileText },
+  { href: '/admin/ia',        label: 'Uso de IA',       short: 'IA',        Icon: Gauge },
 ]
 
 export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + '/')
