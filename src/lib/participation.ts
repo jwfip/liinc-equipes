@@ -44,3 +44,8 @@ export function canManageBlocks(v: Viewer & { event: { active: boolean } | null 
   if (v.isAdmin) return true
   return canSeePrivateNotes(v) && v.role === 'facilitator' && v.event.active
 }
+
+/** Gerar de novo o resumo à mão (o automático roda a cada registro): só facilitador do evento e admin. */
+export function canRefreshSummary(v: Viewer): boolean {
+  return canSeePrivateNotes(v)
+}

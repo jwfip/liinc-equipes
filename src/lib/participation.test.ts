@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { registrationError, canSeePrivateNotes, canCorrectProject, roleLabel, canManageBlocks } from './participation'
+import { registrationError, canSeePrivateNotes, canCorrectProject, roleLabel, canManageBlocks, canRefreshSummary } from './participation'
 
 const base = { event: { id: 1, active: true }, role: 'mentor' as const, mentorId: 'm1', mentorActive: true }
 
@@ -103,5 +103,14 @@ describe('canManageBlocks', () => {
   it('refuses mentors and specialists', () => {
     expect(canManageBlocks({ isAdmin: false, role: 'mentor', mentorActive: true, event: active })).toBe(false)
     expect(canManageBlocks({ isAdmin: false, role: 'specialist', mentorActive: true, event: active })).toBe(false)
+  })
+})
+
+describe('canRefreshSummary', () => {
+  it('only facilitator and admin may regenerate a summary by hand', () => {
+    expect(canRefreshSummary({ isAdmin: true, role: null })).toBe(true)
+    expect(canRefreshSummary({ isAdmin: false, role: 'facilitator', mentorActive: true })).toBe(true)
+    expect(canRefreshSummary({ isAdmin: false, role: 'mentor', mentorActive: true })).toBe(false)
+    expect(canRefreshSummary({ isAdmin: false, role: 'specialist', mentorActive: true })).toBe(false)
   })
 })
