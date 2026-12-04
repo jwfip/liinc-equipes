@@ -52,6 +52,7 @@ Sistema web multi-evento onde mentores e especialistas registram, direto na plat
 /admin/mentores                     → cadastro global de pessoas (nome e perfil editáveis)
 /admin/eventos/[id]/relatorio       → relatório final para a empresa (capa + página por equipe, PDF pela impressão)
 /admin/relatorio                    → redireciona para o relatório final do evento selecionado
+/admin/ia                           → Uso de IA (chamadas de hoje, falhas, modelo reserva, folga do limite do Groq)
 /api/records                        → endpoint do polling (registros, ajustes de etapa, resumos, projetos e blocos do evento selecionado)
 /api/transcribe                     → upload do relato por áudio (Groq Whisper + extração)
 ```
@@ -75,6 +76,7 @@ Fonte da verdade: `src/schema.ts`.
 | `users`, `accounts`, `sessions`, `verificationTokens` | NextAuth; `users.role` `'mentor' \| 'admin'`; `password_hash`, `must_change_password`; liga-se a `mentors` por `email` |
 | `login_attempts` | falhas de login por usuário (bloqueio) |
 | `team_matchings` | última sugestão de mentores (IA) por equipe: `content` jsonb `{ need, mentors[], specialists[] }`, `requested_by`; restrita a facilitador e admin, fora do polling |
+| `ai_usage` | uma linha por chamada à IA: `kind`, `model`, `ok`, `status`, `fallback`, `tokens`, limites lidos nos cabeçalhos do Groq; base dos limites contra abuso e do painel `/admin/ia` |
 | `team_summaries` | resumo atual de cada equipe por `kind`: `mentoring`, `specialist` (painel) e `final` (parecer do relatório, editável; `edited_by_admin` protege o texto) |
 
 ### Migrações
@@ -106,9 +108,10 @@ Mudanças com dados vão em SQL idempotente em `drizzle/NNNN_*.sql`, aplicado co
 
 ## IA (Groq)
 
-- Cliente em `src/lib/groq.ts` (`chat`, `transcribe`; timeout 20 s; sem SDK). Chave só no servidor.
+- Cliente em `src/lib/groq.ts` (`chat`, `transcribe`; timeout 20 s; sem SDK). Chave só no servidor. Toda chamada passa um contexto (`ctx: { kind, eventId?, teamId?, mentorId? }`) e é registrada em `ai_usage` (`src/lib/ai/usage-log.ts`, nunca derruba a chamada). Em 429 ou 5xx tenta uma vez o modelo reserva (`GROQ_FALLBACK_MODEL`, padrão `openai/gpt-oss-120b`; áudio `GROQ_TRANSCRIBE_FALLBACK_MODEL`, padrão `whisper-large-v3`). Resumo automático que ainda falhar com 429 espera o `retry-after` (até 20 s) e tenta mais uma vez.
+- **Limites contra abuso** (`src/lib/ai/usage-rules.ts`): "Gerar/Atualizar resumo" só para facilitador e admin (`canRefreshSummary`), só com resumo desatualizado ou ausente, e no máximo a cada 2 min por equipe; sugestão de mentores a cada 5 min por equipe; relato por áudio até 30 por pessoa por dia (horário de Brasília).
 - **Resumos** (`team_summaries`, um por equipe e tipo `mentoring`/`specialist`): `generateTeamSummary` em `src/lib/ai/team-summary.ts`, disparado no servidor pelas actions de mentoria/atendimento depois de salvar via `waitUntil` (`@vercel/functions`) — o mentor não espera e falha nunca impede o registro. Botão "Gerar/Atualizar resumo" usa `refreshTeamSummary` (`src/actions/summaries.ts`). Prompts e limpeza em `src/lib/ai/summary-prompt.ts` (últimos 12 registros, conteúdo entre `<registros>` tratado como dado).
-- **Matching** (sugestão de mentores, sob demanda): botão por equipe no Acompanhamento → `suggestMatching` (`src/actions/matching.ts`). Prompt e validação em `src/lib/ai/matching.ts`: pessoas por apelido (P1, P2…) trocado pelo id real em `parseMatching`; até 3 mentores e 2 especialistas; textos inteiros, teto de 60.000 caracteres no pedido (saem registros inteiros, dos mais antigos; os 3 mais recentes vão sempre); inclui observações privadas. "Já atendeu" é calculado pelo código (`servedBlocks`). Só facilitador e admin.
+- **Matching** (sugestão de mentores, sob demanda): botão por equipe no Acompanhamento → `suggestMatching` (`src/actions/matching.ts`). Prompt e validação em `src/lib/ai/matching.ts`: pessoas por apelido (P1, P2…) trocado pelo id real em `parseMatching`; até 3 mentores e 2 especialistas; textos inteiros, teto do pedido em `AI_MATCHING_MAX_CHARS` (padrão 24.000, para caber em 8.000 tokens/min do plano gratuito) (saem registros inteiros, dos mais antigos; os 3 mais recentes vão sempre); inclui observações privadas. "Já atendeu" é calculado pelo código (`servedBlocks`). Só facilitador e admin.
 - **Relato por áudio**: `AudioRecorder` → `POST /api/transcribe` (única outra API route; upload binário) → Whisper + extração em JSON validada por `parseExtraction` (`src/lib/ai/extraction.ts`). Preenche só campos vazios; status/etapa marcados "Sugerido pela IA — confirme". Áudio não é guardado; transcrição vai em `audio_transcript`.
 
 ---
@@ -177,6 +180,9 @@ AUTH_URL=https://seudominio.vercel.app
 GROQ_API_KEY=gsk_...                   # IA (resumos e áudio); sem ela a plataforma funciona, só sem IA
 GROQ_SUMMARY_MODEL=openai/gpt-oss-20b  # opcional
 GROQ_TRANSCRIBE_MODEL=whisper-large-v3-turbo  # opcional
+GROQ_FALLBACK_MODEL=openai/gpt-oss-120b       # opcional (modelo reserva)
+GROQ_TRANSCRIBE_FALLBACK_MODEL=whisper-large-v3  # opcional
+AI_MATCHING_MAX_CHARS=24000                    # opcional (teto do pedido da sugestão de mentores)
 ```
 
 Configurar também na Vercel em **Settings → Environment Variables**.
