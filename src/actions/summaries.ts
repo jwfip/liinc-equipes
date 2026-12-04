@@ -23,7 +23,8 @@ export async function refreshTeamSummary(teamId: string, kind: SummaryKind): Pro
     if (!canRefreshSummary(ctx) || (!ctx.isAdmin && ctx.event?.id !== team.eventId)) return { ok: false, error: 'Sem permissão.' }
 
     const last = await db.query.aiUsage.findFirst({
-      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'summary_manual')),
+      // Só gerações que deram certo contam: falha não pode bloquear o "Tente de novo".
+      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'summary_manual'), eq(aiUsage.ok, true)),
       columns: { createdAt: true }, orderBy: [desc(aiUsage.createdAt)],
     })
     const wait = cooldownLeft(last?.createdAt ?? null, new Date(), SUMMARY_COOLDOWN_S)

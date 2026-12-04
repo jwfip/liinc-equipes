@@ -7,6 +7,8 @@ import { projectInfoByTeam } from '@/lib/project'
 import { registrationError } from '@/lib/participation'
 
 export const dynamic = 'force-dynamic'
+// As actions desta página disparam o resumo da IA em segundo plano (waitUntil), que pode esperar o limite do Groq.
+export const maxDuration = 60
 
 export default async function MentoriaPage() {
   const ctx = await getEventContext()

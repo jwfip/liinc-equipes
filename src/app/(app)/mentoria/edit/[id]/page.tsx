@@ -11,6 +11,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
+// As actions desta página disparam o resumo da IA em segundo plano (waitUntil), que pode esperar o limite do Groq.
+export const maxDuration = 60
 
 export default async function EditMentoriaPage({ params }: { params: { id: string } }) {
   const session = await auth()

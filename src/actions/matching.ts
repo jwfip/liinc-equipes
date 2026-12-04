@@ -34,7 +34,8 @@ export async function suggestMatching(teamId: string): Promise<Result> {
     if (!groqConfigured()) return { ok: false, error: 'IA não configurada.' }
 
     const last = await db.query.aiUsage.findFirst({
-      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'matching')),
+      // Só gerações que deram certo contam: falha não pode bloquear o "Tente de novo".
+      where: and(eq(aiUsage.teamId, teamId), eq(aiUsage.kind, 'matching'), eq(aiUsage.ok, true)),
       columns: { createdAt: true }, orderBy: [desc(aiUsage.createdAt)],
     })
     const wait = cooldownLeft(last?.createdAt ?? null, new Date(), MATCHING_COOLDOWN_S)

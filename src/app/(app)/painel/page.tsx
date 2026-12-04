@@ -8,6 +8,8 @@ import { canCorrectProject, canRefreshSummary, canSeePrivateNotes } from '@/lib/
 import { redactPrivateNotes } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
+// As actions desta página disparam o resumo da IA em segundo plano (waitUntil), que pode esperar o limite do Groq.
+export const maxDuration = 60
 
 export default async function PainelPage() {
   const [session, ctx] = await Promise.all([auth(), getEventContext()])
