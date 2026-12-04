@@ -32,3 +32,32 @@ export function hashPassword(plain: string, cost = 10): Promise<string> {
 export function verifyPassword(plain: string, hash: string): Promise<boolean> {
   return bcrypt.compare(plain, hash)
 }
+
+/** Palavras comuns, sem acento, de 5 a 8 letras: senha fácil de ditar e digitar no celular. */
+const EASY_WORDS = [
+  'laranja', 'janela', 'cadeira', 'caneta', 'girassol', 'montanha', 'cometa', 'floresta', 'pipoca', 'tambor',
+  'violao', 'abacaxi', 'banana', 'tomate', 'cenoura', 'gaivota', 'golfinho', 'tucano', 'coruja', 'pinguim',
+  'esquilo', 'canguru', 'foguete', 'planeta', 'estrela', 'nuvem', 'trovao', 'arco', 'ponte', 'farol',
+  'veleiro', 'canoa', 'bambu', 'patins', 'pandeiro', 'sanfona', 'chocalho', 'caju', 'goiaba', 'mangueira',
+].filter(w => /^[a-z]{5,8}$/.test(w))
+
+const randomInt = (max: number) => {
+  // Sem viés de módulo: descarta valores acima do maior múltiplo de `max`.
+  const limit = 2 ** 32 - (2 ** 32 % max)
+  const buf = new Uint32Array(1)
+  do { crypto.getRandomValues(buf) } while (buf[0] >= limit)
+  return buf[0] % max
+}
+
+/** Senha fácil, no formato palavra-NNNN (ex.: laranja-4821). */
+export function generateEasyPassword(): string {
+  return `${EASY_WORDS[randomInt(EASY_WORDS.length)]}-${String(randomInt(10_000)).padStart(4, '0')}`
+}
+
+/** Senha digitada pelo admin (validada) ou, se em branco, uma senha fácil gerada. */
+export function chooseNewPassword(typed: string, username: string): { password: string } | { error: string } {
+  const password = typed.trim()
+  if (!password) return { password: generateEasyPassword() }
+  const error = validatePassword(password, username)
+  return error ? { error } : { password }
+}

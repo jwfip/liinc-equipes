@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { redirect } from 'next/navigation'
 import { auth } from '@/auth'
 import { db } from '@/db'
 import { users } from '@/schema'
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic'
 export default async function SenhaPage() {
   const session = await auth()
   const mandatory = !!session?.user?.mustChangePassword
+  // Sem troca obrigatória (senha definida pelo admin já vale): trocar a senha fica em Configurações.
+  if (!mandatory) redirect('/conta')
   const user = session?.user?.id
     ? await db.query.users.findFirst({ where: eq(users.id, session.user.id), columns: { passwordHash: true } })
     : undefined

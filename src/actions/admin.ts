@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm'
 import { requireAdmin } from '@/lib/guards'
 import { revalidatePath } from 'next/cache'
 import { toActionError, type ActionResult } from '@/lib/action-result'
-import { generateTempPassword, hashPassword } from '@/lib/password'
+import { chooseNewPassword, hashPassword } from '@/lib/password'
 import { readMentorProfile } from '@/lib/mentor-profile'
 import { setActiveBlock } from '@/lib/block-writes'
 import { blockInEventError } from '@/lib/blocks'
@@ -55,19 +55,20 @@ export async function createMentor(fd: FormData): Promise<ActionResult> {
     const name     = String(fd.get('name') ?? '').trim()
     const username = String(fd.get('username') ?? '').toLowerCase().trim()
     if (!name || !username) return { ok: false, error: 'Preencha nome e usuário.' }
+    const chosen = chooseNewPassword(String(fd.get('password') ?? ''), username)
+    if ('error' in chosen) return { ok: false, error: chosen.error }
 
     const existing = await db.query.mentors.findFirst({ where: eq(mentors.email, username) })
     if (existing) return { ok: false, error: 'Já existe um mentor com esse usuário.' }
 
-    const temp = generateTempPassword()
-    const passwordHash = await hashPassword(temp)
+    const passwordHash = await hashPassword(chosen.password)
     await db.insert(mentors).values({ name, email: username })
-    // Cria o usuário de login; se já existir (ex.: admin), apenas define a senha temporária.
+    // Cria o usuário de login; se já existir (ex.: admin), apenas define a senha. Sem troca obrigatória.
     await db.insert(users)
-      .values({ id: crypto.randomUUID(), name, email: username, role: 'mentor', passwordHash, mustChangePassword: true })
-      .onConflictDoUpdate({ target: users.email, set: { passwordHash, mustChangePassword: true } })
+      .values({ id: crypto.randomUUID(), name, email: username, role: 'mentor', passwordHash, mustChangePassword: false })
+      .onConflictDoUpdate({ target: users.email, set: { passwordHash, mustChangePassword: false } })
     revalidatePath('/admin/mentores')
-    return { ok: true, message: `Mentor ${name} cadastrado.`, secret: temp, subject: username }
+    return { ok: true, message: `Mentor ${name} cadastrado.`, secret: chosen.password, subject: username }
   } catch (err) {
     return toActionError(err)
   }
@@ -91,20 +92,21 @@ export async function updateMentor(id: string, fd: FormData): Promise<ActionResu
   }
 }
 
-export async function resetPassword(mentorId: string): Promise<ActionResult> {
+export async function resetPassword(mentorId: string, typed = ''): Promise<ActionResult> {
   try {
     await requireAdmin()
     const mentor = await db.query.mentors.findFirst({ where: eq(mentors.id, mentorId) })
     if (!mentor) return { ok: false, error: 'Mentor não encontrado.' }
 
-    const temp = generateTempPassword()
-    const passwordHash = await hashPassword(temp)
+    const chosen = chooseNewPassword(typed, mentor.email)
+    if ('error' in chosen) return { ok: false, error: chosen.error }
+    const passwordHash = await hashPassword(chosen.password)
     await db.insert(users)
-      .values({ id: crypto.randomUUID(), name: mentor.name, email: mentor.email, role: 'mentor', passwordHash, mustChangePassword: true })
-      .onConflictDoUpdate({ target: users.email, set: { passwordHash, mustChangePassword: true } })
+      .values({ id: crypto.randomUUID(), name: mentor.name, email: mentor.email, role: 'mentor', passwordHash, mustChangePassword: false })
+      .onConflictDoUpdate({ target: users.email, set: { passwordHash, mustChangePassword: false } })
     await db.delete(loginAttempts).where(eq(loginAttempts.username, mentor.email))
     revalidatePath('/admin/mentores')
-    return { ok: true, message: 'Nova senha temporária gerada.', secret: temp, subject: mentor.email }
+    return { ok: true, message: 'Senha redefinida.', secret: chosen.password, subject: mentor.email }
   } catch (err) {
     return toActionError(err)
   }

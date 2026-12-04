@@ -38,7 +38,7 @@ Sistema web multi-evento onde mentores e especialistas registram, direto na plat
 /                                   → redireciona para /painel
 /login                              → login (usuário + senha)
 /conta                              → Configurações (dados da conta e troca de senha)
-/conta/senha                        → troca obrigatória da senha temporária (middleware)
+/conta/senha                        → redireciona para /conta (não há mais troca obrigatória)
 /painel                             → dashboard do evento selecionado (requer login)
 /mentoria                           → Nova mentoria (Mentor) ou Novo atendimento (Especialista)
 /mentoria/edit/[id]                 → edição do próprio registro
@@ -99,9 +99,9 @@ Mudanças com dados vão em SQL idempotente em `drizzle/NNNN_*.sql`, aplicado co
 
 - Login por usuário + senha (`src/auth.ts`, regras puras em `src/lib/login.ts`, `src/lib/lockout.ts`, `src/lib/password.ts`).
 - Senha: mínimo 8 caracteres, diferente do usuário; hash bcrypt custo 10.
-- Admin gera **senha temporária** (10 caracteres, mostrada uma vez) ao cadastrar ou em "Redefinir senha"; `must_change_password = true` faz o middleware levar a pessoa a `/conta/senha` (`src/lib/auth-routes.ts`).
+- Ao cadastrar ou em "Redefinir senha", o **admin digita a senha** (mínimo 8 caracteres, diferente do usuário) ou deixa em branco para gerar uma **senha fácil** (`palavra-NNNN`, `generateEasyPassword`/`chooseNewPassword` em `src/lib/password.ts`), mostrada uma vez. **Sem troca obrigatória**: a pessoa já entra com ela e pode trocar em Configurações. `must_change_password` fica sempre `false` (o middleware ainda respeitaria `true`).
 - Bloqueio: 5 falhas em 15 minutos para o mesmo usuário. Mensagem genérica para usuário inexistente e senha errada.
-- Bootstrap/recuperação do admin: `npm run set-password -- <usuario>`.
+- Bootstrap/recuperação do admin: `npm run set-password -- <usuario>` (gera senha fácil, sem troca obrigatória).
 - Sem recuperação por e-mail.
 
 ---

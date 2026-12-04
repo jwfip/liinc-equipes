@@ -39,9 +39,13 @@ export default async function MentoresPage() {
             <label className="label" htmlFor="m-username">Usuário</label>
             <input id="m-username" name="username" type="text" required placeholder="Ex: joao.silva" autoCapitalize="none" className="input" />
           </div>
+          <div className="flex-1">
+            <label className="label" htmlFor="m-password">Senha</label>
+            <input id="m-password" name="password" type="text" placeholder="Em branco: gerar uma fácil" autoComplete="off" autoCapitalize="none" className="input" />
+          </div>
         </AdminForm>
         <p className="text-xs text-slate-500 mt-2">
-          Ao cadastrar, uma senha temporária é gerada. Repasse à pessoa: ela troca a senha no primeiro acesso.
+          Digite uma senha (mínimo 8 caracteres) ou deixe em branco para gerar uma fácil, como laranja-4821. A pessoa já entra com ela e pode trocar em Configurações.
         </p>
       </div>
 

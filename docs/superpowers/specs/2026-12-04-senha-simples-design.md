@@ -1,5 +1,8 @@
 # Acesso simples: senha fácil, sem troca obrigatória — design (mudança pequena)
 
+> **Escopo final (dono):** o admin pode **digitar a senha** ao cadastrar ou redefinir; em branco, a plataforma gera uma senha fácil. **Sem troca obrigatória**: quem recebe a senha já usa a plataforma. Itens 4 (sessão) e 5 (bloqueio) abaixo **ficam fora**: bloqueio continua 5 erros em 15 min.
+
+
 ## Intenção
 
 Hoje a pessoa recebe uma senha temporária de 10 caracteres aleatórios e, no primeiro acesso, é obrigada a trocá-la. Na prática:
