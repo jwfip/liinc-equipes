@@ -67,3 +67,10 @@ export function summarizeUsage(rows: UsageRow[], dayStart: Date) {
 export function nearDailyLimit(remaining: number | null, limit: number | null): boolean {
   return remaining !== null && !!limit && remaining < limit * 0.2
 }
+
+/** Resumo automático: no máximo um a cada 10 min por equipe e tipo (economiza a cota no pico do fim do bloco). */
+export const SUMMARY_AUTO_INTERVAL_S = 600
+
+export function autoSummaryDue(lastSummaryAt: Stamp, now: Date, seconds = SUMMARY_AUTO_INTERVAL_S): boolean {
+  return cooldownLeft(lastSummaryAt, now, seconds) === 0
+}

@@ -8,7 +8,7 @@ import { projectContext } from '@/lib/project'
 import { chat, groqConfigured, GroqError, SUMMARY_MODEL } from '@/lib/groq'
 import { buildMentoringSummaryMessages, buildSpecialistSummaryMessages, cleanSummary } from './summary-prompt'
 import { buildFinalSummaryMessages, cleanFinalSummary } from './final-summary'
-import { retryDelayMs, RETRY_MAX_MS } from './usage-rules'
+import { autoSummaryDue, retryDelayMs, RETRY_MAX_MS } from './usage-rules'
 
 const teamProjectContext = async (eventId: number, teamId: string) =>
   projectContext(await getEventProjects(eventId), teamId)
@@ -36,6 +36,12 @@ export async function generateTeamSummary(
   if (records.length === 0) {
     await db.delete(teamSummaries).where(where)
     return null
+  }
+  if (!opts.manual) {
+    // Automático: no máximo um a cada 10 min por equipe e tipo. Até lá o resumo aparece como desatualizado;
+    // o próximo registro da equipe (ou o botão do facilitador/admin) atualiza.
+    const current = await db.query.teamSummaries.findFirst({ where, columns: { createdAt: true } })
+    if (current && !autoSummaryDue(current.createdAt, new Date())) return null
   }
 
   let content: string | null

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cooldownLeft, dailyCapReached, brDayStart, shouldFallback, retryDelayMs, summarizeUsage, nearDailyLimit } from './usage-rules'
+import { cooldownLeft, dailyCapReached, brDayStart, shouldFallback, retryDelayMs, summarizeUsage, nearDailyLimit, autoSummaryDue } from './usage-rules'
 
 const now = new Date('2026-12-04T15:00:00Z')
 
@@ -72,5 +72,15 @@ describe('nearDailyLimit', () => {
     expect(nearDailyLimit(199, 1000)).toBe(true)
     expect(nearDailyLimit(200, 1000)).toBe(false)
     expect(nearDailyLimit(null, 1000)).toBe(false)
+  })
+})
+
+describe('autoSummaryDue', () => {
+  it('generates when there is no summary yet', () => {
+    expect(autoSummaryDue(null, now)).toBe(true)
+  })
+  it('waits 10 minutes after the last summary of that team and type', () => {
+    expect(autoSummaryDue('2026-12-04T14:52:00Z', now)).toBe(false)
+    expect(autoSummaryDue('2026-12-04T14:50:00Z', now)).toBe(true)
   })
 })

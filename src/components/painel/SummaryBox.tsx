@@ -33,7 +33,9 @@ export default function SummaryBox({ summary, stale, hasRecords, teamId, kind, c
   if (!hasRecords) return null
 
   // O formulário dispara a geração ao salvar; por alguns segundos o resumo ainda não chegou.
-  const generating = isPending || (stale && !!latestAt && Date.now() - latestAt < GENERATING_WINDOW_MS)
+  // "Gerando…" só no primeiro resumo da equipe (sempre gerado ao salvar) ou no clique do facilitador/admin.
+  // Depois disso o resumo automático sai no máximo a cada 10 min, sem marca de desatualizado para não confundir os mentores.
+  const generating = isPending || (!summary && stale && !!latestAt && Date.now() - latestAt < GENERATING_WINDOW_MS)
   const title = kind === 'mentoring' ? 'Resumo da IA' : 'Resumo dos atendimentos (IA)'
   const refresh = () => startTransition(async () => {
     setError(null)
@@ -63,8 +65,7 @@ export default function SummaryBox({ summary, stale, hasRecords, teamId, kind, c
             </button>
           )}
           <p className="text-[10px] text-slate-500 mt-1">
-            {generating ? 'Atualizando com o registro mais recente…'
-              : stale ? `Resumo de ${fmt(summary.createdAt)} · pode estar desatualizado` : `Atualizado em ${fmt(summary.createdAt)}`}
+            {isPending ? 'Atualizando com o registro mais recente…' : `Atualizado em ${fmt(summary.createdAt)}`}
           </p>
         </>
       ) : (
