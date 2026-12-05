@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { teams } from '@/schema'
-import { createTeam, toggleTeam } from '@/actions/admin'
+import { createTeam, toggleTeam, updateTeam } from '@/actions/admin'
 import AdminForm from '@/components/admin/AdminForm'
 import ActionButton from '@/components/admin/ActionButton'
 
@@ -37,14 +37,31 @@ export default async function EquipesPage({ params }: { params: { id: string } }
         {list.length === 0 && <p className="px-4 py-8 text-center text-slate-500 text-sm">Nenhuma equipe cadastrada.</p>}
         <ul>
           {list.map(t => (
-            <li key={t.id} className="flex items-center gap-3 sm:gap-4 px-4 py-3 border-b border-slate-200/60 last:border-0">
-              <span className="font-display font-bold text-orange w-8 shrink-0">{t.number}</span>
-              <span className="flex-1 min-w-0 font-medium truncate">{t.name}</span>
-              <StatusBadge active={t.active} />
-              <ActionButton action={toggleTeam.bind(null, t.id, !t.active)}
-                className={t.active ? 'btn-danger btn-sm' : 'btn-secondary btn-sm'}>
-                {t.active ? 'Desativar' : 'Ativar'}
-              </ActionButton>
+            <li key={t.id} className="px-4 py-3 border-b border-slate-200/60 last:border-0">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <span className="font-display font-bold text-orange w-8 shrink-0">{t.number}</span>
+                <span className="flex-1 min-w-0 font-medium truncate">{t.name}</span>
+                <StatusBadge active={t.active} />
+                <ActionButton action={toggleTeam.bind(null, t.id, !t.active)}
+                  className={t.active ? 'btn-danger btn-sm' : 'btn-secondary btn-sm'}>
+                  {t.active ? 'Desativar' : 'Ativar'}
+                </ActionButton>
+              </div>
+              <details className="mt-1 ml-11">
+                <summary className="cursor-pointer text-xs font-bold text-orange hover:text-orange-dark min-h-[36px] inline-flex items-center">Editar</summary>
+                <div className="mt-2">
+                  <AdminForm action={updateTeam.bind(null, t.id)} submitLabel="Salvar" resetOnSuccess={false}>
+                    <div className="sm:w-24 shrink-0">
+                      <label className="label" htmlFor={`tn-${t.id}`}>Nº</label>
+                      <input id={`tn-${t.id}`} name="number" type="number" required min="1" defaultValue={t.number} className="input" />
+                    </div>
+                    <div className="flex-1">
+                      <label className="label" htmlFor={`tm-${t.id}`}>Nome</label>
+                      <input id={`tm-${t.id}`} name="name" type="text" required defaultValue={t.name} className="input" />
+                    </div>
+                  </AdminForm>
+                </div>
+              </details>
             </li>
           ))}
         </ul>

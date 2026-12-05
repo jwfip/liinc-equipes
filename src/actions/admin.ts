@@ -2,12 +2,13 @@
 
 import { db } from '@/db'
 import { teams, mentors, blocks, users, loginAttempts, eventSteps, teamStepChanges, events } from '@/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { requireAdmin } from '@/lib/guards'
 import { revalidatePath } from 'next/cache'
 import { toActionError, type ActionResult } from '@/lib/action-result'
 import { chooseNewPassword, hashPassword } from '@/lib/password'
 import { readMentorProfile } from '@/lib/mentor-profile'
+import { readTeamFields } from '@/lib/team-fields'
 import { setActiveBlock } from '@/lib/block-writes'
 import { blockInEventError } from '@/lib/blocks'
 
@@ -23,14 +24,29 @@ function revalidateEventPages(eventId: number) {
 export async function createTeam(eventId: number, fd: FormData): Promise<ActionResult> {
   try {
     await requireAdmin()
-    const number = parseInt(String(fd.get('number') ?? ''), 10)
-    const name   = String(fd.get('name') ?? '').trim()
-    if (!Number.isInteger(number) || number < 1 || !name) return { ok: false, error: 'Informe número e nome da equipe.' }
+    const { number, name } = readTeamFields(fd)
     const dup = await db.query.teams.findFirst({ where: and(eq(teams.eventId, eventId), eq(teams.number, number)) })
     if (dup) return { ok: false, error: `Já existe a equipe nº ${number} neste evento.` }
     await db.insert(teams).values({ eventId, number, name })
     revalidateEventPages(eventId)
     return { ok: true, message: `Equipe ${number} — ${name} cadastrada.` }
+  } catch (err) {
+    return toActionError(err)
+  }
+}
+
+/** Corrige número e nome da equipe. Registros, resumos e projeto continuam ligados a ela (pelo id). */
+export async function updateTeam(id: string, fd: FormData): Promise<ActionResult> {
+  try {
+    await requireAdmin()
+    const { number, name } = readTeamFields(fd)
+    const team = await db.query.teams.findFirst({ where: eq(teams.id, id) })
+    if (!team) return { ok: false, error: 'Equipe não encontrada.' }
+    const dup = await db.query.teams.findFirst({ where: and(eq(teams.eventId, team.eventId), eq(teams.number, number), ne(teams.id, id)) })
+    if (dup) return { ok: false, error: `Já existe a equipe nº ${number} neste evento.` }
+    await db.update(teams).set({ number, name }).where(eq(teams.id, id))
+    revalidateEventPages(team.eventId)
+    return { ok: true, message: `Equipe ${number} — ${name} atualizada.` }
   } catch (err) {
     return toActionError(err)
   }
