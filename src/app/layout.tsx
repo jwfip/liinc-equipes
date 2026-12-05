@@ -1,9 +1,16 @@
 import type { Metadata } from 'next'
 import './globals.css'
 
+const DESCRIPTION = 'Acompanhamento das equipes e das mentorias em tempo real — Plataforma Liinc'
+
 export const metadata: Metadata = {
+  // Endereço público: as prévias de link (WhatsApp etc.) precisam da URL absoluta da imagem.
+  metadataBase: new URL(process.env.AUTH_URL || 'https://mentoria.liinc.site'),
   title: 'Liinc Mentorias',
-  description: 'Painel de acompanhamento de mentorias em tempo real — Plataforma Liinc',
+  description: DESCRIPTION,
+  // A imagem vem de src/app/opengraph-image.png (1200×630), que o Next liga sozinho.
+  openGraph: { title: 'Liinc Mentorias', description: DESCRIPTION, siteName: 'Liinc', locale: 'pt_BR', type: 'website' },
+  twitter: { card: 'summary_large_image', title: 'Liinc Mentorias', description: DESCRIPTION },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
