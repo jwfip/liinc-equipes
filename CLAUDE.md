@@ -35,7 +35,7 @@ Sistema web multi-evento onde mentores e especialistas registram, direto na plat
 ## Estrutura de rotas
 
 ```
-/                                   → redireciona para /painel
+/                                   → redireciona para /painel (regra em next.config.mjs, com Location: necessário para a prévia do link no WhatsApp)
 /login                              → login (usuário + senha)
 /conta                              → Configurações (dados da conta e troca de senha)
 /conta/senha                        → redireciona para /conta (não há mais troca obrigatória)
